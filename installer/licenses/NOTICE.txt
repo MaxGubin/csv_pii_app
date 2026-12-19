@@ -1,0 +1,16 @@
+CSV PII Filter - third-party components
+
+PII detection model
+  fastino/gliner2-privacy-filter-PII-multi (https://huggingface.co/fastino/gliner2-privacy-filter-PII-multi)
+  Licensed under the Apache License, Version 2.0: see Apache-2.0.txt.
+  Installed unmodified in the "model" folder.
+
+NVIDIA CUDA libraries (x64 installation only)
+  cudart64_*.dll, cublas64_*.dll, cublasLt64_*.dll, curand64_*.dll
+  Copyright NVIDIA Corporation. Redistributed under the NVIDIA CUDA Toolkit End User License
+  Agreement (CUDA-EULA.txt, when included; https://docs.nvidia.com/cuda/eula/).
+
+Rust libraries
+  The program is built from open-source Rust libraries (crates), among them Candle
+  (MIT or Apache-2.0), gliner2 (Apache-2.0), egui/eframe (MIT or Apache-2.0) and tokenizers
+  (Apache-2.0). See third-party-crates.txt, when included, for the full list.

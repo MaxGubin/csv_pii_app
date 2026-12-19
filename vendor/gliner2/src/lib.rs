@@ -6,6 +6,7 @@ pub mod extract;
 pub mod preprocess;
 pub mod processor;
 pub mod schema;
+#[cfg(feature = "download")]
 pub mod setup;
 pub mod span_utils;
 

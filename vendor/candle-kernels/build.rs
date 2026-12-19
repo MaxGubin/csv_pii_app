@@ -55,9 +55,47 @@ fn main() -> Result<()> {
     moe_builder.build_lib(out_dir.join("libmoe.a"))?;
     println!("cargo:rustc-link-search={}", out_dir.display());
     println!("cargo:rustc-link-lib=moe");
-    println!("cargo:rustc-link-lib=dylib=cudart");
-    if !is_target_msvc {
+    // csv_pii patch. Linux: link the CUDA runtime statically, because the shared libcudart would
+    // make the program refuse to start on machines without CUDA (the static one loads the driver
+    // only when used). Windows: keep cudart64_*.dll (as upstream; its CRT matches Rust's); the
+    // installer ships that DLL next to the program, and it loads without an NVIDIA driver.
+    for dir in cuda_lib_dirs() {
+        println!("cargo:rustc-link-search=native={}", dir.display());
+    }
+    if is_target_msvc {
+        println!("cargo:rustc-link-lib=dylib=cudart");
+    } else {
+        println!("cargo:rustc-link-lib=static=cudart_static");
         println!("cargo:rustc-link-lib=stdc++");
+        println!("cargo:rustc-link-lib=dl");
+        println!("cargo:rustc-link-lib=rt");
+        println!("cargo:rustc-link-lib=pthread");
     }
     Ok(())
+}
+
+/// Folders that may hold the CUDA runtime library (libcudart_static.a or cudart.lib), from CUDA_PATH / CUDA_HOME /
+/// CUDA_ROOT / CUDA_TOOLKIT_ROOT_DIR, or the usual install locations.
+fn cuda_lib_dirs() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = ["CUDA_PATH", "CUDA_HOME", "CUDA_ROOT", "CUDA_TOOLKIT_ROOT_DIR"]
+        .iter()
+        .filter_map(|v| env::var_os(v).map(PathBuf::from))
+        .collect();
+    for v in ["CUDA_PATH", "CUDA_HOME", "CUDA_ROOT", "CUDA_TOOLKIT_ROOT_DIR"] {
+        println!("cargo::rerun-if-env-changed={v}");
+    }
+    roots.push(PathBuf::from("/usr/local/cuda"));
+    roots.push(PathBuf::from("/opt/cuda"));
+    roots.push(PathBuf::from("/usr")); // distribution packages (nvidia-cuda-toolkit)
+    let mut dirs = Vec::new();
+    for root in roots {
+        for sub in ["lib/x64", "lib64", "lib", "targets/x86_64-linux/lib", "targets/sbsa-linux/lib", "lib/x86_64-linux-gnu"] {
+            let dir = root.join(sub);
+            let has_lib = dir.join("libcudart_static.a").is_file() || dir.join("cudart.lib").is_file();
+            if has_lib && !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    dirs
 }

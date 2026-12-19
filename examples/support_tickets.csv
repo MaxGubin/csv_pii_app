@@ -1,0 +1,21 @@
+ticket_id,created_at,channel,product,priority,status,message
+T-1001,2026-03-02 09:14,email,Router X200,high,open,"Hello, my name is Martin Keller and my router keeps rebooting. You can reach me at martin.keller@example.com or +1 555-0142."
+T-1002,2026-03-02 10:03,chat,Smart Plug,low,closed,The app does not show the energy usage graph after the last update.
+T-1003,2026-03-02 11:47,phone,Router X200,medium,open,"Customer Priya Raman called from 742 Evergreen Terrace, Springfield. Wants a replacement unit shipped to the same address."
+T-1004,2026-03-03 08:20,email,Mesh Kit,high,pending,"Please refund order 88213 to my card 4111 1111 1111 1111, expiry 09/28. Thanks, Tom Becker"
+T-1005,2026-03-03 13:05,chat,Smart Plug,low,closed,How do I reset the plug to factory settings?
+T-1006,2026-03-04 15:30,email,Camera C3,medium,open,"Login fails for user jdoe_1987. I already tried the password Winter2026! twice, please unlock the account."
+T-1007,2026-03-05 09:00,phone,Mesh Kit,low,closed,Asked about the difference between the two mesh kit models. No follow-up needed.
+T-1008,2026-03-05 16:12,email,Router X200,high,open,"My IP is 203.0.113.42 and the router blocks it after a few minutes. Contact: Sofia Marquez, sofia.marquez@example.org"
+T-1009,2026-03-06 10:45,chat,Camera C3,medium,pending,The night mode image is very noisy compared to the previous firmware.
+T-1010,2026-03-06 12:31,email,Camera C3,high,open,"Bonjour, je m'appelle Claire Dubois. Mon numéro est le 06 12 34 56 78 et mon adresse est 12 rue des Lilas, 69003 Lyon."
+T-1011,2026-03-07 08:55,phone,Smart Plug,low,closed,Customer confirmed the issue was solved by the firmware update.
+T-1012,2026-03-07 14:20,email,Mesh Kit,medium,open,"Hallo, hier ist Jonas Weber aus Hamburg. Bitte überweisen Sie die Rückerstattung auf DE89 3704 0044 0532 0130 00."
+T-1013,2026-03-08 11:10,chat,Router X200,low,closed,Can I use the router as a simple access point?
+T-1014,2026-03-08 17:40,email,Camera C3,high,open,"Our API key sk_test_4eC39HqLyjWDarjtT1zdp7dc was leaked in a screenshot, please revoke it. Regards, Aiko Tanaka"
+T-1015,2026-03-09 09:25,phone,Mesh Kit,medium,pending,"Spoke with Daniel O'Connor (DOB 1984-07-19), verified with the last four digits of his SSN, 6789."
+T-1016,2026-03-09 13:00,email,Smart Plug,low,closed,The plug works well with the voice assistant now.
+T-1017,2026-03-10 10:15,chat,Router X200,medium,open,"Hola, soy Lucía Fernández. Mi teléfono es +34 612 345 678, llamadme por la tarde por favor."
+T-1018,2026-03-10 15:45,email,Camera C3,low,closed,Feature request: allow exporting clips in a smaller resolution.
+T-1019,2026-03-11 08:30,phone,Mesh Kit,high,open,"Caller gave passport number X1234567 for identity check and asked to move the delivery to 55 Harbour Road, Bristol BS1 5TT."
+T-1020,2026-03-11 12:05,chat,Smart Plug,medium,pending,Scheduling does not work when the plug is offline for more than an hour.

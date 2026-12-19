@@ -1,0 +1,11 @@
+id,full_name,email,phone,ssn,credit_card,ip_address,date_of_birth,country,category,quantity
+1,John Doe,john.doe@example.com,+1-555-0199,123-45-6789,1111-2222-3333-4444,192.168.1.50,1985-04-12,United States,Electronics,5
+2,Jane Smith,jane.smith@domain.co,123 456 7890,987-65-4321,5555-6666-7777-8888,2001:db8::1,1990-11-23,Canada,Books,12
+3,Alice Johnson,alice.j@webmail.org,(555) 014-8392,456-12-7890,1234-5678-9012-3456,10.0.0.1,1978-01-05,United Kingdom,Clothing,3
+4,Bob Miller,bob.miller@company.com,555.012.3456,789-01-2345,9876-5432-1098-7654,172.16.254.1,2001-07-19,Germany,Electronics,1
+5,Charlie Brown,charlie.b@peanuts.net,555-015-9988,321-54-9876,4321-8765-1234-5678,192.0.2.1,1950-10-02,United States,Toys,15
+6,Diana Prince,diana@themyscira.gov,+1-555-0177,111-22-3333,1111-1111-1111-1111,198.51.100.4,1988-03-28,Greece,Books,7
+7,Evan Wright,evan.wright@outlook.com,555 016 7744,555-66-7777,2222-3333-4444-5555,203.0.113.195,1995-12-14,Australia,Home Goods,8
+8,Fiona Gallagher,fiona.g@southside.tv,555-013-4488,888-99-0000,9999-8888-7777-6666,127.0.0.1,1992-05-01,United States,Clothing,4
+9,George Costanza,george@vandelay.com,(555) 018-2233,222-33-4444,7777-8888-9999-0000,10.0.1.105,1959-12-05,United States,Office Supplies,20
+10,Harley Quinn,harley@arkham.org,555-011-9922,666-00-6666,6666-6666-6666-6666,192.168.100.1,1990-09-11,Gotham City,Toys,2

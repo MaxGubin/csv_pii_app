@@ -1,4 +1,6 @@
+#[cfg(feature = "download")]
 use anyhow::Result;
+#[cfg(feature = "download")]
 use hf_hub::{Repo, RepoType, api::sync::Api};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -31,6 +33,7 @@ pub struct ModelFiles {
     pub weights: PathBuf,
 }
 
+#[cfg(feature = "download")]
 pub fn download_model(repo_id: &str) -> Result<ModelFiles> {
     let api = Api::new()?;
     let repo = api.repo(Repo::new(repo_id.to_string(), RepoType::Model));

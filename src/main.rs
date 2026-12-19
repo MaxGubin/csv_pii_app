@@ -1,120 +1,170 @@
-use anyhow::Result;
-use candle_core::Device;
-use gliner2::config::ModelFiles;
-use gliner2::{CandleExtractor, ExtractOptions, ExtractorConfig, SchemaTransformer, extract_with_schema};
-use std::path::PathBuf;
-use std::time::Instant;
+//! Desktop app: CSV PII filter.
+//!
+//! Usage: csv_pii [FILE.csv] [--model-dir DIR] [--device auto|cpu|cuda]
+//!        csv_pii FILE.csv --export OUT.csv   (no window: apply the suggested actions)
 
-const PII_LABELS: &[&str] = &[
-    "person",
-    "full_name",
-    "first_name",
-    "middle_name",
-    "last_name",
-    "date_of_birth",
-    "email",
-    "phone_number",
-    "address",
-    "street_address",
-    "city",
-    "state_or_region",
-    "postal_code",
-    "country",
-    "government_id",
-    "national_id_number",
-    "passport_number",
-    "drivers_license_number",
-    "license_number",
-    "tax_id",
-    "tax_number",
-    "bank_account",
-    "account_number",
-    "routing_number",
-    "iban",
-    "payment_card",
-    "card_number",
-    "card_expiry",
-    "card_cvv",
-    "username",
-    "ip_address",
-    "account_id",
-    "sensitive_account_id",
-    "password",
-    "secret",
-    "api_key",
-    "access_token",
-    "recovery_code",
-    "sensitive_date",
-    "document_date",
-    "expiration_date",
-    "transaction_date",
-];
+// On Windows, build as a GUI program so no console window opens next to the app. When it is
+// started from a terminal, it borrows that terminal for --help, --export and errors.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 
-fn main() -> Result<()> {
-    let args: Vec<String> = std::env::args().collect();
-    let get = |k: &str, d: &str| -> String {
-        args.iter().position(|a| a == k).map(|i| args[i + 1].clone()).unwrap_or(d.to_string())
+mod app;
+
+use anyhow::{Context, Result, bail};
+use csv_pii::analysis::analyze_table;
+use csv_pii::csvio::{ColumnPlan, ExportRequest, export, load_preview};
+use csv_pii::engine::PiiEngine;
+use csv_pii::filter::FilterOptions;
+use csv_pii::labels::{DEFAULT_OFF, all_labels, pretty};
+use eframe::egui;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
+
+fn parse_args() -> Result<app::StartOptions> {
+    let mut opts = app::StartOptions::default();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let mut value = |name: &str| args.next().with_context(|| format!("{name} needs a value"));
+        match a.as_str() {
+            "--model-dir" => opts.model_dir = Some(PathBuf::from(value("--model-dir")?)),
+            "--device" => opts.device = Some(value("--device")?.parse()?),
+            "--export" => opts.export = Some(PathBuf::from(value("--export")?)),
+            "--screenshot" => opts.screenshot = Some(PathBuf::from(value("--screenshot")?)),
+            "--screenshot-tab" => opts.screenshot_tab = Some(value("--screenshot-tab")?),
+            "-h" | "--help" => {
+                println!(
+                    "csv_pii [FILE.csv] [--model-dir DIR] [--device auto|cpu|cuda]\n\
+                     csv_pii FILE.csv --export OUT.csv [--model-dir DIR] [--device ...]\n\n\
+                     Finds personal data in CSV files and writes a filtered copy.\n\
+                     With --export, no window opens: the suggested action of every column is applied.\n\
+                     The model is read from --model-dir, $CSV_PII_MODEL_DIR, a model folder next to the program,\n\
+                     or the Hugging Face cache (and downloaded there, if this build can download)."
+                );
+                std::process::exit(0);
+            }
+            s if s.starts_with('-') => bail!("unknown option {s} (try --help)"),
+            s => opts.file = Some(PathBuf::from(s)),
+        }
+    }
+    Ok(opts)
+}
+
+/// `--export`: analyze, apply the suggested actions and write the file, without a window.
+fn headless_export(opts: &app::StartOptions, input: &Path, output: &Path) -> Result<()> {
+    let device = opts.device.unwrap_or(csv_pii::engine::DevicePref::Auto);
+    let engine = match PiiEngine::load(opts.model_dir.as_deref(), device) {
+        Ok(e) => {
+            eprintln!("Model loaded on {}", e.device_name());
+            Some(e)
+        }
+        Err(e) => {
+            eprintln!("warning: PII model not available, using column names only: {e:#}");
+            None
+        }
     };
-    let device_s = get("--device", "cpu");
-    let iters: usize = get("--iters", "15").parse()?;
-    let warmup: usize = get("--warmup", "3").parse()?;
-    let repeat: usize = get("--repeat-text", "1").parse()?;
-    let base = get("--text", "Hi, I'm Jean Dupont, email jean.dupont@acme.fr, call +33 6 12 34 56 78.");
-    let text = vec![base.as_str(); repeat].join(" ");
-    let dir = PathBuf::from(get("--model-dir", ""));
-
-    let files = ModelFiles {
-        config: dir.join("config.json"),
-        encoder_config: dir.join("encoder_config/config.json"),
-        tokenizer: dir.join("tokenizer.json"),
-        weights: dir.join("model.safetensors"),
-    };
-    let config: ExtractorConfig = serde_json::from_str(&std::fs::read_to_string(&files.config)?)?;
-    let processor = SchemaTransformer::new(files.tokenizer.to_str().unwrap())?;
-    let vocab = processor.tokenizer.get_vocab_size(true);
-
-    let device = match device_s.as_str() {
-        "cuda" => Device::new_cuda(0)?,
-        _ => Device::Cpu,
-    };
-    let t0 = Instant::now();
-    let engine = CandleExtractor::load(&files, config, vocab, &device)?;
-    let load_ms = t0.elapsed().as_secs_f64() * 1e3;
-
-    let mut s = gliner2::create_schema();
-    s.entities(gliner2::EntityTypesInput::Many(PII_LABELS.iter().map(|s| s.to_string()).collect()));
-    let (schema, meta) = s.build();
-    let opts = ExtractOptions {
+    let preview = load_preview(input, None, 100)?;
+    let labels: Vec<&str> = all_labels().into_iter().filter(|l| !DEFAULT_OFF.contains(l)).collect();
+    let analysis = analyze_table(engine.as_ref(), &preview.headers, &preview.rows, &labels, 0.5, None, &mut |_, _| {})?;
+    let plan: Vec<ColumnPlan> = analysis
+        .columns
+        .iter()
+        .map(|a| ColumnPlan { action: a.suggested, label: a.label.clone() })
+        .collect();
+    eprintln!("{:<24} {:<22} {:>9}  action", "column", "detected", "found in");
+    for (h, a) in preview.headers.iter().zip(&analysis.columns) {
+        eprintln!(
+            "{:<24} {:<22} {:>9}  {}",
+            h,
+            a.label.as_deref().map(pretty).unwrap_or_else(|| "-".into()),
+            format!("{}/{}", a.cells_with_pii, a.analyzed),
+            a.suggested.name()
+        );
+    }
+    let options = FilterOptions::default();
+    let req = ExportRequest {
+        input,
+        output,
+        delimiter: preview.delimiter,
+        plan: &plan,
+        options: &options,
+        engine: engine.as_ref(),
+        labels: &labels,
         threshold: 0.5,
-        format_results: true,
-        include_confidence: true,
-        include_spans: true,
-        max_len: None,
-        batch_size: 1,
     };
-    let ntok = processor.transform_extract(&text, &schema, None)?.input_ids.len();
-
-    let mut first_ms = 0.0;
-    let mut out = None;
-    for i in 0..warmup {
-        let t = Instant::now();
-        out = Some(extract_with_schema(&engine, &processor, &text, &schema, &meta, &opts)?);
-        if i == 0 { first_ms = t.elapsed().as_secs_f64() * 1e3; }
-    }
-    let mut times = Vec::new();
-    for _ in 0..iters {
-        let t = Instant::now();
-        out = Some(extract_with_schema(&engine, &processor, &text, &schema, &meta, &opts)?);
-        times.push(t.elapsed().as_secs_f64() * 1e3);
-    }
-    times.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let med = times[times.len() / 2];
-    println!(
-        "SUMMARY device={device_s} tokens={ntok} load={load_ms:.0}ms first={first_ms:.1}ms iters={iters} min={:.1}ms median={med:.1}ms max={:.1}ms",
-        times[0], times[times.len() - 1]
+    let stats = export(&req, &AtomicBool::new(false), &mut |_| {})?;
+    eprintln!(
+        "Saved {} rows to {} in {:.1} s ({} PII spans scrubbed; pseudonym salt {})",
+        stats.rows,
+        output.display(),
+        stats.elapsed.as_secs_f32(),
+        stats.pii_spans_scrubbed,
+        options.salt
     );
-    if repeat == 1 {
-        println!("{}", serde_json::to_string_pretty(&out.unwrap())?);
-    }
     Ok(())
+}
+
+fn main() {
+    #[cfg(windows)]
+    attach_parent_console();
+    let headless = std::env::args().any(|a| a == "--export" || a == "-h" || a == "--help");
+    if let Err(e) = run() {
+        eprintln!("error: {e:#}");
+        if !headless {
+            show_error(&format!("{e:#}"));
+        }
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<()> {
+    let opts = parse_args()?;
+    if let Some(out) = &opts.export {
+        let input = opts.file.as_deref().context("--export needs an input file")?;
+        return headless_export(&opts, input, out);
+    }
+    let native_options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([1280.0, 780.0])
+            .with_min_inner_size([900.0, 560.0])
+            .with_title("CSV PII Filter")
+            .with_drag_and_drop(true),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "csv_pii",
+        native_options,
+        Box::new(|cc| Ok(Box::new(app::App::new(cc, opts)))),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+/// Shows a startup error in a message box: a GUI program started by double-click has no console.
+fn show_error(message: &str) {
+    if cfg!(windows) {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("CSV PII Filter")
+            .set_description(message)
+            .show();
+    }
+}
+
+/// Attaches to the console of the terminal that started the program, if any, so that output is
+/// visible. Output that is already redirected (to a pipe or a file) is left alone.
+#[cfg(windows)]
+fn attach_parent_console() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetStdHandle(which: u32) -> isize;
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
+    const STD_ERROR_HANDLE: u32 = -12i32 as u32;
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    let missing = |h: isize| h == 0 || h == -1;
+    // SAFETY: plain Win32 calls without pointers.
+    unsafe {
+        if missing(GetStdHandle(STD_OUTPUT_HANDLE)) || missing(GetStdHandle(STD_ERROR_HANDLE)) {
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
 }

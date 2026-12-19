@@ -48,7 +48,13 @@ candle = [
     "dep:candle-nn",
     "dep:candle-transformers",
 ]
-default = ["candle"]
+default = ["candle", "download"]
+# Model download (hf-hub) and the CLI's setup command; off for offline builds.
+download = [
+    "dep:hf-hub",
+    "dep:ureq",
+    "dep:zip",
+]
 download-libtorch = ["tch?/download-libtorch"]
 tch = [
     "dep:tch",
@@ -63,6 +69,7 @@ path = "src/lib.rs"
 [[bin]]
 name = "gliner2"
 path = "src/main.rs"
+required-features = ["download"]
 
 [dependencies.anyhow]
 version = "1"
@@ -104,6 +111,7 @@ optional = true
 
 [dependencies.hf-hub]
 version = "0.5"
+optional = true
 
 [dependencies.indexmap]
 version = "2"
@@ -161,6 +169,8 @@ version = "0.3.23"
 
 [dependencies.ureq]
 version = "3"
+optional = true
 
 [dependencies.zip]
 version = "8.5.1"
+optional = true
